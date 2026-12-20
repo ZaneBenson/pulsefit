@@ -1185,6 +1185,112 @@
     const HOME_CAP_MIN = 25;
     const OWNED_BIG_JUMP = 1.5; // next owned weight more than 50% heavier: hold and add reps instead
 
+    // ---- Swap profiles ----
+    // How a swap differs from the lift it replaces. r: starting weight as a share of the
+    // original lift's working weight (only until the swap has its own saved weight).
+    // lo/hi: rep range. inc: weight step. per: one arm or leg at a time ('' = both).
+    // gear 'bw'/'band': moves up by reps. add: weight is added to bodyweight (starts at 0).
+    // bb: barbell (plate math). from/w: where a weighted swap of a bodyweight lift starts.
+    const SWAP_PROFILES = {
+      'back_squat|Safety Bar Squat': { r: 0.9 },
+      'back_squat|Hack Squat Machine': { r: 0.9, lo: 8, hi: 12, inc: 10 },
+      'back_squat|Leg Press': { r: 1.6, lo: 10, hi: 15, inc: 10 },
+      'incline_db_press|Incline Machine Chest Press': { r: 1.8 },
+      'incline_db_press|Incline Barbell Press': { r: 2.2, lo: 6, hi: 10 },
+      'incline_db_press|Flat DB Bench Press': { r: 1.15 },
+      'lat_pulldown|Assisted Pull-Up Machine': { gear: 'bw', lo: 6, hi: 12 },
+      'lat_pulldown|Single-Arm Kneeling Cable Pulldown': { r: 0.45, lo: 10, hi: 15, inc: 2.5, per: 'arm' },
+      'lat_pulldown|High-Row Machine': { r: 1.0 },
+      'db_lateral_raise|Cable Lateral Raise': { r: 0.75, per: 'arm' },
+      'db_lateral_raise|Machine Lateral Raise': { r: 3, inc: 5 },
+      'db_lateral_raise|Lean-Away DB Lateral Raise': { r: 0.8, per: 'arm' },
+      'overhead_triceps_ext|Overhead DB Triceps Extension': { r: 0.8 },
+      'overhead_triceps_ext|Straight-Bar Triceps Pushdown': { r: 1.2 },
+      'overhead_triceps_ext|EZ-Bar Skull Crusher': { r: 1.6, lo: 8, hi: 12, inc: 5 },
+      'deadlift|Trap Bar Deadlift': { r: 1.05, lo: 5, hi: 8 },
+      'deadlift|Barbell Romanian Deadlift': { r: 0.7, lo: 6, hi: 10 },
+      'deadlift|DB Romanian Deadlift': { r: 0.3, lo: 8, hi: 12, inc: 5 },
+      'seated_db_press|Machine Shoulder Press': { r: 1.7 },
+      'seated_db_press|Standing Barbell Overhead Press': { r: 1.8, lo: 6, hi: 10 },
+      'seated_db_press|Landmine Press': { r: 1.0 },
+      'chest_supported_row|Seal Row': { r: 2.5, bb: true },
+      'chest_supported_row|T-Bar Row Machine': { r: 2.0 },
+      'chest_supported_row|Seated Cable Row': { r: 3.0 },
+      'leg_curl|Lying Leg Curl': { r: 0.9 },
+      'leg_curl|Nordic Curl (Assisted)': { gear: 'bw', lo: 4, hi: 10 },
+      'leg_curl|Single-Leg Seated Curl': { r: 0.5, per: 'leg' },
+      'incline_db_curl|Bayesian Cable Curl': { r: 0.8, per: 'arm' },
+      'incline_db_curl|DB Curl': { r: 1.2 },
+      'incline_db_curl|Preacher Curl Machine': { r: 2.0, inc: 5 },
+      'hanging_knee_raise|Bench Reverse Crunch': { lo: 10, hi: 20 },
+      'hanging_knee_raise|Cable Pallof Press': { weighted: true, inc: 2.5, lo: 10, hi: 12, per: 'side', w: 20, from: 'cable_pallof_press' },
+      'bulgarian_split_squat|Reverse Lunge': { r: 1.0, per: 'leg' },
+      'bulgarian_split_squat|Smith Machine Split Squat': { r: 2.0, per: 'leg' },
+      'bulgarian_split_squat|Leg Press': { r: 4.0, lo: 10, hi: 15, inc: 10, per: '' },
+      'flat_db_bench|Machine Chest Press': { r: 2.0 },
+      'flat_db_bench|Barbell Bench Press': { r: 2.3, lo: 6, hi: 10 },
+      'flat_db_bench|Weighted Dip': { add: true, lo: 6, hi: 12 },
+      'seated_cable_row|Chest-Supported DB Row': { r: 0.3, lo: 8, hi: 12 },
+      'seated_cable_row|Single-Arm Cable Row': { r: 0.5, inc: 2.5, per: 'arm' },
+      'seated_cable_row|Pull-Up': { gear: 'bw', lo: 5, hi: 12 },
+      'leg_extension|Sissy Squat (Assisted)': { gear: 'bw', lo: 10, hi: 20 },
+      'leg_extension|Reverse Nordic': { gear: 'bw', lo: 8, hi: 15 },
+      'leg_extension|Goblet Squat': { r: 0.6 },
+      'calf_raise|Seated Calf Raise': { r: 0.6, lo: 12, hi: 20, inc: 5 },
+      'calf_raise|Leg Press Calf Raise': { r: 1.5, lo: 12, hi: 20 },
+      'calf_raise|Single-Leg DB Calf Raise': { r: 0.25, inc: 5, per: 'leg' },
+      'cable_face_pull|Reverse Pec Deck': { r: 1.5, lo: 12, hi: 20, inc: 5 },
+      'cable_face_pull|Band Pull-Apart': { gear: 'band', lo: 15, hi: 25 },
+      'cable_face_pull|Incline Bench DB Rear Delt Fly': { r: 0.3, lo: 12, hi: 20 },
+      'cable_curl|EZ-Bar Curl': { r: 1.5, lo: 8, hi: 12, inc: 5 },
+      'cable_curl|Hammer Curl': { r: 0.6 },
+      'cable_curl|DB Curl': { r: 0.6 },
+      'home_lateral_raise|Band Lateral Raise': { lo: 15, hi: 25 },
+      'home_lateral_raise|Lean-Away DB Lateral Raise': { r: 0.8, per: 'arm' },
+      'home_db_curl|Band Curl': { lo: 15, hi: 25 },
+      'home_db_curl|KB Curl': { r: 1.0 },
+      'home_db_curl|DB Hammer Curl': { r: 1.1 },
+      'home_push_up|Feet-Elevated Push-Up': { lo: 8, hi: 20 },
+      'home_push_up|Slow-Lowering Push-Up': { lo: 8, hi: 15 },
+      'home_push_up|Band Push-Up': { lo: 8, hi: 20 },
+      'home_band_pull_apart|DB Rear Delt Fly': { lo: 12, hi: 20 },
+      'home_oh_triceps_ext|KB Overhead Extension': { r: 1.0 },
+      'home_oh_triceps_ext|Band Pushdown': { lo: 15, hi: 25 },
+      'home_oh_triceps_ext|Band Overhead Extension': { lo: 15, hi: 25 },
+      'home_calf_raise|Single-Leg Calf Raise (holding a KB)': { r: 1.0 },
+      'home_calf_raise|Two-Leg Calf Raise (holding DBs)': { r: 1.0, per: '' },
+      'home_kb_row|One-Arm DB Row': { r: 1.0 },
+      'home_band_face_pull|DB Rear Delt Fly': { lo: 12, hi: 20 }
+    };
+
+    function applySwapProfiles() {
+      // A gym swap that is also a lift in the plan starts from that lift's weight
+      const gymByName = {};
+      Object.values(WORKOUT_PLAN).forEach(d => d.blocks.forEach(b => b.exercises.forEach(ex => {
+        if (!ex.gear && !gymByName[ex.name]) gymByName[ex.name] = ex.id;
+      })));
+      Object.values(WORKOUT_PLAN).forEach(d => d.blocks.forEach(b => b.exercises.forEach(ex => {
+        (ex.swaps || []).forEach(sw => {
+          const p = SWAP_PROFILES[`${ex.id}|${sw.name}`] || {};
+          if (p.r) sw.ratio = p.r;
+          if (p.lo) { sw.minReps = p.lo; sw.maxReps = p.hi; }
+          if (p.inc) sw.increment = p.inc;
+          if (p.gear) sw.gear = p.gear;
+          if (p.bb) sw.isBarbell = true;
+          if (p.add) { sw.addedLoad = true; if (!sw.increment) sw.increment = 5; }
+          if (p.weighted) sw.weighted = true;
+          if (p.w !== undefined && sw.defaultWeight === undefined) sw.defaultWeight = p.w;
+          if (p.from && !sw.weightFrom) sw.weightFrom = p.from;
+          if (!sw.weightFrom && !sw.gear && !ex.gear && gymByName[sw.name] && gymByName[sw.name] !== ex.id) sw.weightFrom = gymByName[sw.name];
+          const lo = sw.minReps || ex.minReps, hi = sw.maxReps || ex.maxReps;
+          const baseSuffix = (String(ex.repLabel).match(/\/\w+$/) || [''])[0];
+          const suffix = p.per !== undefined ? (p.per ? '/' + p.per : '') : (p.lo ? '' : baseSuffix);
+          sw.repLabel = `${lo}–${hi}${suffix}`;
+        });
+      })));
+    }
+    applySwapProfiles();
+
     const MOBILITY_DRILLS = [
       { id: 'm1', name: '90/90 Hip Switches', target: '60–90s', focus: 'Hips', cue: 'Sit tall, smoothly rotate both knees side to side.' },
       { id: 'm2', name: "World's Greatest Stretch", target: '5 reps/side', focus: 'Hips & T-Spine', cue: 'Deep lunge, elbow to instep, rotate arm to ceiling.' },
@@ -1358,6 +1464,11 @@
           .filter(r => r && typeof r === 'object' && typeof r.name === 'string')
           .map(r => ({ name: r.name.slice(0, 120), from: toNum(r.from), to: toNum(r.to) }));
       }
+      if (Array.isArray(item.weightFits)) {
+        out.weightFits = item.weightFits
+          .filter(r => r && typeof r === 'object' && typeof r.name === 'string')
+          .map(r => ({ name: r.name.slice(0, 120), from: toNum(r.from), to: toNum(r.to) }));
+      }
       if (item.deload === true) out.deload = true;
       if (item.home === true) out.home = true;
       if (!out.id) out.id = historyKey(out);
@@ -1375,6 +1486,11 @@
       if (myo) {
         const mk = weightKeyFor(ex.id, swap, true);
         if (state.swapWeights[mk] !== undefined) return state.swapWeights[mk];
+        // First myo use of a new swap: scale from the original lift's myo weight
+        if (swap && state.swapWeights[weightKeyFor(ex.id, swap)] === undefined && !(swap.weightFrom && state.weights[swap.weightFrom] !== undefined) && !isRepsOnly(swap.gear)) {
+          const s = swapStartWeight(ex, swap, true);
+          if (s !== null) return s;
+        }
         return getSavedWeight(ex, swap, false); // first time: start from the straight-set weight
       }
       if (!swap) return state.weights[ex.id] !== undefined ? state.weights[ex.id] : ex.defaultWeight;
@@ -1382,8 +1498,180 @@
       if (state.swapWeights[k] !== undefined) return state.swapWeights[k];
       if (swap.weightFrom && state.weights[swap.weightFrom] !== undefined) return state.weights[swap.weightFrom];
       if (isRepsOnly(swap.gear)) return 0;
+      const s = swapStartWeight(ex, swap, false);
+      if (s !== null) return s;
       if (swap.defaultWeight !== undefined) return swap.defaultWeight;
+      if (swap.addedLoad) return 0;
       return null;
+    }
+
+    // A swap you haven't done yet starts at a share of the original lift's working weight
+    function swapStartWeight(ex, swap, myo) {
+      if (!swap || !swap.ratio) return null;
+      const base = Number(getSavedWeight(ex, null, myo)) || 0;
+      if (base <= 0) return null;
+      return roundStartWeight(base * swap.ratio, liftSpec(ex, swap), ownedWeights(ex, swap));
+    }
+
+    function roundStartWeight(w, spec, owned) {
+      if (owned && owned.length) return snapOwnedDown(owned, w);
+      const inc = spec.increment > 0 ? spec.increment : 5;
+      const floorW = spec.isBarbell ? (Number(state.barWeight) || 45) : (spec.addedLoad ? 0 : inc);
+      return Math.max(floorW, Math.round(Math.floor(w / inc + 1e-9) * inc * 100) / 100);
+    }
+
+    // The lift as done now: a swap brings its own rep range, weight step and type
+    function liftSpec(ex, swap) {
+      if (!swap) return ex;
+      const repsOnly = isRepsOnly(swap.gear);
+      return Object.assign({}, ex, {
+        name: swap.name,
+        minReps: swap.minReps || ex.minReps,
+        maxReps: swap.maxReps || ex.maxReps,
+        repLabel: swap.repLabel || ex.repLabel,
+        increment: swap.increment !== undefined ? swap.increment : ex.increment,
+        isBarbell: !!swap.isBarbell,
+        isBodyweight: repsOnly ? true : ((swap.addedLoad || swap.weighted) ? false : ex.isBodyweight),
+        addedLoad: !!swap.addedLoad
+      });
+    }
+
+    function specNow(ex) {
+      return liftSpec(ex, state.swaps[ex.id] || null);
+    }
+
+    // ---- Rep targets that follow what you log ----
+    // Estimated 1-rep max from a set, counting reps left in reserve (Epley).
+    function rirNum(r) {
+      if (r === '3+') return 3;
+      const n = parseInt(r, 10);
+      return Number.isFinite(n) ? n : 2;
+    }
+
+    function e1rm(w, reps, rir) {
+      w = Number(w) || 0; reps = Number(reps) || 0;
+      if (w <= 0 || reps <= 0) return 0;
+      return w * (1 + (reps + (Number(rir) || 0)) / 30);
+    }
+
+    function repsAtWeight(e1, w, rir) {
+      return 30 * (e1 / w - 1) - rir;
+    }
+
+    function sanitizeLastSets(src) {
+      const out = {};
+      if (!src || typeof src !== 'object' || Array.isArray(src)) return out;
+      Object.keys(src).slice(0, 400).forEach(k => {
+        const r = src[k];
+        if (k.length > 200 || !r || typeof r !== 'object' || !Array.isArray(r.s)) return;
+        const w = Number(r.w);
+        if (!Number.isFinite(w) || w < 0 || w > 2000) return;
+        const s = r.s.slice(0, 20).filter(x => Array.isArray(x) && x.length >= 2).map(x => [
+          Math.max(0, Math.min(2000, Number(x[0]) || 0)),
+          Math.max(0, Math.min(200, Math.round(Number(x[1]) || 0))),
+          Math.max(0, Math.min(3, Math.round(Number(x[2]) || 0)))
+        ]);
+        if (!s.length) return;
+        out[k] = { w, s, d: typeof r.d === 'string' ? r.d.slice(0, 10) : '' };
+      });
+      return out;
+    }
+
+    // What you did last time on this lift (or swap, or myo set): weight, reps, RIR per set
+    function recordLastSets(ex, swap, sets, myo) {
+      const base = baseRows(ex, sets).filter(s => s.done);
+      if (!base.length) return;
+      state.lastSets[weightKeyFor(ex.id, swap, myo)] = {
+        w: Math.max(...base.map(s => Number(s.weight) || 0)),
+        s: base.map(s => [Number(s.weight) || 0, Number(s.reps) || 0, rirNum(s.rir)]),
+        d: new Date().toISOString().slice(0, 10)
+      };
+    }
+
+    function lastSetsFor(ex, swap, myo) {
+      const r = state.lastSets && state.lastSets[weightKeyFor(ex.id, swap, myo)];
+      return r && Array.isArray(r.s) && r.s.length ? r : null;
+    }
+
+    function repBounds(ex, swap, myo, idx) {
+      if (myo) return idx % (1 + MYO_MINIS) === 0 ? [MYO_ACT_MIN, MYO_ACT_MAX] : [MYO_MINI_MIN, MYO_MINI_MAX];
+      const sp = liftSpec(ex, swap);
+      return [sp.minReps, sp.maxReps];
+    }
+
+    // Reps to aim for on a set at weight w. Same weight as last time: one more rep than you got
+    // (up to the top of the range). Different weight: what last time's strength predicts at this
+    // week's reps in reserve. Nothing logged yet, or a deload: the bottom of the range.
+    function repTarget(ex, swap, myo, w, idx) {
+      const [lo, hi] = repBounds(ex, swap, myo, idx);
+      const isMini = myo && idx % (1 + MYO_MINIS) !== 0;
+      if (isDeloadActive()) return lo;
+      const rec = lastSetsFor(ex, swap, myo);
+      if (!rec) return lo;
+      const clamp = v => Math.max(lo, Math.min(hi, Math.round(v)));
+      const pos = myo ? idx % (1 + MYO_MINIS) : idx;
+      const row = rec.s[Math.min(pos, rec.s.length - 1)];
+      const sameW = isRepsOnly(gearOf(ex, swap)) || Math.abs((Number(w) || 0) - rec.w) < 1e-9;
+      if (sameW) return isMini ? clamp(row[1]) : clamp(row[1] + 1);
+      if (isMini || !(Number(w) > 0)) return lo;
+      const e1 = myo ? e1rm(rec.s[0][0], rec.s[0][1], rec.s[0][2]) : Math.max(...rec.s.map(r => e1rm(r[0], r[1], r[2])));
+      if (!(e1 > 0)) return lo;
+      const t = myo ? 1 : (targetRir(ex) === null ? 2 : targetRir(ex));
+      return clamp(repsAtWeight(e1, Number(w), t));
+    }
+
+    // Fill rep targets on open sets you haven't typed reps into
+    function setRepTargets(ex, swap, sets) {
+      if (!Array.isArray(sets)) return;
+      const myo = isMyoRows(sets);
+      sets.forEach((st, i) => {
+        if (st.done || st.repsSet) return;
+        st.reps = repTarget(ex, swap, myo, Number(st.weight) || 0, i);
+      });
+    }
+
+    // Next session's weight when this one landed well outside the rep range:
+    // way under (average 2+ reps below the bottom) drops to a weight that fits,
+    // way over on a level-up (3+ reps past the top) jumps more than one step (up to 3).
+    function fitNextWeight(ex, swap, sets, myo, leveledUp) {
+      if (isRepsOnly(gearOf(ex, swap)) || ex.unit === 'yds') return null;
+      const spec = liftSpec(ex, swap);
+      if (spec.isBodyweight || !(spec.increment > 0)) return null;
+      const base = baseRows(ex, sets).filter(s => s.done);
+      const rows = myo ? base.filter(s => s.kind === 'act') : base;
+      if (!rows.length) return null;
+      const topW = Math.max(...rows.map(s => Number(s.weight) || 0));
+      if (!(topW > 0)) return null;
+      const top = rows.filter(s => (Number(s.weight) || 0) === topW);
+      const avg = top.reduce((a, s) => a + (Number(s.reps) || 0), 0) / top.length;
+      const lo = myo ? MYO_ACT_MIN : spec.minReps, hi = myo ? MYO_ACT_MAX : spec.maxReps;
+      const t = myo ? 1 : (targetRir(ex) === null ? 2 : targetRir(ex));
+      const e1 = Math.max(...top.map(s => e1rm(topW, s.reps, rirNum(s.rir))));
+      const owned = ownedWeights(ex, swap);
+      if (!leveledUp && avg < lo - 1 && e1 > 0) {
+        const fitW = e1 / (1 + (lo + 1 + t) / 30);
+        const to = lowerWeight(topW, spec, !!spec.isBarbell, fitW / topW, owned);
+        if (to < topW) return { from: topW, to, why: 'heavy', avg: Math.round(avg * 10) / 10 };
+      }
+      if (leveledUp && !owned && avg >= hi + 3 && e1 > 0) {
+        const inc = spec.increment;
+        let to = Math.floor(e1 / (1 + (lo + 2 + t) / 30) / inc + 1e-9) * inc;
+        to = Math.round(Math.min(to, topW + 3 * inc) * 100) / 100;
+        if (to > topW + inc) return { from: topW, to, why: 'light', avg: Math.round(avg * 10) / 10 };
+      }
+      return null;
+    }
+
+    function lastTimeText(ex, swap, myo) {
+      const rec = lastSetsFor(ex, swap, myo);
+      if (!rec) return '';
+      if (myo) {
+        const a = rec.s[0], minis = rec.s.slice(1).map(r => r[1]);
+        return `${a[1]}${minis.length ? ' + ' + minis.join('/') : ''} reps @ ${rec.w} lb`;
+      }
+      if (isRepsOnly(gearOf(ex, swap)) || rec.w === 0) return `${rec.s.map(r => r[1]).join(', ')} reps`;
+      const same = rec.s.every(r => r[0] === rec.w);
+      return same ? `${rec.w} lb × ${rec.s.map(r => r[1]).join(', ')}` : rec.s.map(r => `${r[0]}×${r[1]}`).join(', ');
     }
 
     function setSavedWeight(ex, swap, w, myo) {
@@ -1491,7 +1779,8 @@
     }
 
     function canTrackStall(ex) {
-      return ex.increment > 0 && !ex.isBodyweight && ex.unit !== 'yds' && !isRepsOnly(gearNow(ex));
+      const sp = specNow(ex);
+      return sp.increment > 0 && !sp.isBodyweight && ex.unit !== 'yds' && !isRepsOnly(gearNow(ex));
     }
 
     function getStall(ex, swap, myo) {
@@ -1517,18 +1806,22 @@
       return Array.isArray(sets) && sets.length > 0 && sets[0].kind === 'act';
     }
 
-    function buildRows(ex, myo, w, count) {
+    function buildRows(ex, myo, w, count, swap) {
+      if (swap === undefined) swap = state.swaps[ex.id] || null;
       const n = Math.max(1, count || (myo ? 1 : ex.sets));
+      let rows;
       if (myo) {
-        let rows = [];
+        rows = [];
         for (let c = 0; c < n; c++) {
           rows.push({ kind: 'act', weight: w, reps: MYO_ACT_MIN, rir: '1', done: false, autoBump: 0 });
           for (let i = 0; i < MYO_MINIS; i++) rows.push({ kind: 'mini', weight: w, reps: MYO_MINI_MIN, rir: '0', done: false, skipped: false, autoBump: 0 });
         }
-        return rows;
+      } else {
+        const rir = defaultRir(ex);
+        rows = Array.from({ length: n }, () => ({ weight: w, reps: liftSpec(ex, swap).minReps, rir, done: false, autoBump: 0 }));
       }
-      const rir = defaultRir(ex);
-      return Array.from({ length: n }, () => ({ weight: w, reps: ex.minReps, rir, done: false, autoBump: 0 }));
+      setRepTargets(ex, swap, rows);
+      return rows;
     }
 
     // Each myo set is an activation row plus MYO_MINIS mini rows
@@ -1580,7 +1873,9 @@
           if (syncLayout(dayId, ex)) return;
           // Untouched straight sets with one shared RIR pick up this week's target
           const sets = state.dayLogs[dayId] && state.dayLogs[dayId][ex.id];
-          if (!sets || isMyoRows(sets) || sets.some(st => st.done) || new Set(sets.map(st => st.rir)).size > 1) return;
+          if (!sets || sets.some(st => st.done)) return;
+          setRepTargets(ex, state.swaps[ex.id] || null, sets);
+          if (isMyoRows(sets) || new Set(sets.map(st => st.rir)).size > 1) return;
           const rir = defaultRir(ex);
           sets.forEach(st => { st.rir = rir; });
         }));
@@ -1633,7 +1928,7 @@
         return fit.length ? fit[fit.length - 1] : lower[lower.length - 1];
       }
       const inc = ex.increment > 0 ? ex.increment : 5;
-      const floorW = isBarbell ? Number(state.barWeight) || 45 : inc;
+      const floorW = isBarbell ? Number(state.barWeight) || 45 : (ex.addedLoad ? 0 : inc);
       let nw = Math.floor((w * factor) / inc + 1e-9) * inc;
       if (nw > w - inc) nw = w - inc;
       nw = Math.max(nw, floorW);
@@ -1946,7 +2241,7 @@
       }
       rec.misses += 1;
       if (rec.misses >= STALL_LIMIT) {
-        const nw = lowerWeight(topW, ex, isBarbell, STALL_RESET_FACTOR, ownedWeights(ex, swap));
+        const nw = lowerWeight(topW, liftSpec(ex, swap), isBarbell, STALL_RESET_FACTOR, ownedWeights(ex, swap));
         delete state.stalls[key];
         if (nw >= topW) return { status: 'atFloor', weight: topW };
         return { status: 'dropped', from: topW, to: nw };
@@ -1963,7 +2258,7 @@
       if (owned) w = snapOwnedDown(owned, Number(w) || 0); // never plan a weight you don't own
       if (!isDeloadActive() || !canTrackStall(ex)) return w;
       const isBarbell = swap ? !!swap.isBarbell : !!ex.isBarbell;
-      return lowerWeight(w, ex, isBarbell, DELOAD_FACTOR, owned);
+      return lowerWeight(w, liftSpec(ex, swap), isBarbell, DELOAD_FACTOR, owned);
     }
 
     function liftingSessionsSinceDeload() {
@@ -2135,7 +2430,11 @@
       });
       Object.keys(st.dayLogs).forEach(d => { if (!WORKOUT_PLAN[d]) delete st.dayLogs[d]; });
       st.swaps = st.swaps || {};
-      Object.keys(st.swaps).forEach(id => { if (!planIds.has(id)) delete st.swaps[id]; });
+      Object.keys(st.swaps).forEach(id => {
+        const ex = planIds.has(id) ? findPlanExercise(id) : null;
+        const live = ex && st.swaps[id] && (ex.swaps || []).find(s => s.name === st.swaps[id].name);
+        if (live) st.swaps[id] = live; else delete st.swaps[id];
+      });
       if (!WORKOUT_PLAN[st.selectedDay]) st.selectedDay = 'sun';
     }
 
@@ -2187,6 +2486,7 @@
           parsed.swapWeights = (parsed.swapWeights && typeof parsed.swapWeights === 'object') ? parsed.swapWeights : {};
           parsed.barWeight = Number(parsed.barWeight) > 0 ? Number(parsed.barWeight) : 45;
           parsed.stalls = sanitizeStalls(parsed.stalls);
+          parsed.lastSets = sanitizeLastSets(parsed.lastSets);
           parsed.myo = sanitizeMyo(parsed.myo);
           parsed.meso = sanitizeMeso(parsed.meso);
           parsed.home = sanitizeHome(parsed.home);
@@ -2219,6 +2519,7 @@
         swapWeights: {},
         barWeight: 45,
         stalls: {},
+        lastSets: {},
         myo: {},
         meso: defaultMeso(),
         home: defaultHome(),
@@ -2565,7 +2866,8 @@
     }
 
     function checkLevelUp(ex, setsData) {
-      if (!setsData || setsData.length === 0 || ex.isBodyweight || ex.increment <= 0) return false;
+      const sp = specNow(ex);
+      if (!setsData || setsData.length === 0 || sp.isBodyweight || sp.increment <= 0) return false;
       if (isRepsOnly(gearNow(ex))) return false;
       if (isDeloadActive()) return false;
       if (isMyoRows(setsData)) {
@@ -2578,7 +2880,7 @@
       const minRir = t === null ? 1 : Math.min(1, t);
       return setsData.slice(0, ex.sets).every(s => {
         const rirVal = s.rir === '3+' ? 3 : parseInt(s.rir, 10);
-        return s.done && Number(s.reps) >= ex.maxReps && rirVal >= minRir;
+        return s.done && Number(s.reps) >= sp.maxReps && rirVal >= minRir;
       });
     }
 
@@ -2590,8 +2892,47 @@
       if (field === 'weight') {
         const parsed = parseFloat(value);
         const newWeight = isNaN(parsed) ? 0 : parsed;
+        const oldWeight = Number(sets[setIdx].weight) || 0;
         sets[setIdx].weight = newWeight;
         sets[setIdx].autoBump = 0;
+        if (!sets[setIdx].done && newWeight !== oldWeight) {
+          // Later open sets still at the old weight follow you down (going up is handled below),
+          // and every moved set gets a rep target for its new weight.
+          const ctxE = findExerciseContext(exId);
+          const ex = ctxE && ctxE.ex;
+          const swapE = state.swaps[exId] || null;
+          const myoE = isMyoRows(sets);
+          const doneRows = sets.filter(s => s.done && s.kind !== 'mini' && (Number(s.weight) || 0) > 0);
+          const sessE1 = doneRows.length ? Math.max(...doneRows.map(s => e1rm(s.weight, s.reps, rirNum(s.rir)))) : 0;
+          const target = (i, w) => {
+            if (!ex) return sets[i].reps;
+            if (sessE1 > 0 && !myoE && w > 0) {
+              const [lo, hi] = repBounds(ex, swapE, false, i);
+              const t = targetRir(ex) === null ? 2 : targetRir(ex);
+              return Math.max(lo, Math.min(hi, Math.round(repsAtWeight(sessE1, w, t))));
+            }
+            return repTarget(ex, swapE, myoE, w, i);
+          };
+          const moved = [setIdx];
+          if (!myoE && newWeight < oldWeight) {
+            for (let i = setIdx + 1; i < sets.length; i++) {
+              if (!sets[i].done && (Number(sets[i].weight) || 0) === oldWeight) { sets[i].weight = newWeight; sets[i].autoBump = 0; moved.push(i); }
+            }
+          } else if (!myoE) {
+            for (let i = setIdx + 1; i < sets.length; i++) if (!sets[i].done && (Number(sets[i].weight) || 0) < newWeight) moved.push(i);
+          }
+          if (ex) moved.forEach(i => { if (!sets[i].repsSet && (!myoE || sets[i].kind === 'act')) sets[i].reps = target(i, newWeight); });
+          if (!myoE && ex) {
+            for (let i = setIdx + 1; i < sets.length; i++) {
+              if (!sets[i].done && (Number(sets[i].weight) || 0) < newWeight) { sets[i].weight = newWeight; sets[i].autoBump = 0; }
+            }
+            saveState();
+            render();
+            const lower = newWeight < oldWeight;
+            if (moved.length > 1) showToast(`${lower ? 'Moved' : 'Carried'} ${newWeight} lb to ${moved.length - 1 === 1 ? 'the next set' : `${moved.length - 1} sets`}; rep targets adjusted.`, { icon: lower ? '⬇️' : '⬆️', duration: 2400 });
+            return;
+          }
+        }
 
         // Cascade higher weight to all remaining uncompleted sets
         // (myo mini-sets always match the activation weight, up or down)
@@ -2616,6 +2957,7 @@
       }
 
       sets[setIdx][field] = value;
+      if (field === 'reps') sets[setIdx].repsSet = true;
       saveState();
       if (field === 'rir') render();
     }
@@ -2685,12 +3027,16 @@
         }
 
         // 2) Scaled Auto-Bump on Over-Performance (+4 to +7 => 1x inc, +8+ => 2x inc)
-        const isEligible = ex.increment > 0 && ex.unit !== 'yds' && !ex.isBodyweight && !isDeloadActive() && !myo && !gearNow(ex);
-        const repsOverCap = loggedReps - ex.maxReps;
+        const sp = specNow(ex);
+        const isEligible = sp.increment > 0 && ex.unit !== 'yds' && !sp.isBodyweight && !isDeloadActive() && !myo && !gearNow(ex);
+        const repsOverCap = loggedReps - sp.maxReps;
+        const setE1 = e1rm(completedWeight, loggedReps, rirNum(sets[setIdx].rir));
+        const tRir = targetRir(ex) === null ? 2 : targetRir(ex);
+        const fitReps = (w) => Math.max(sp.minReps, Math.min(sp.maxReps, Math.round(repsAtWeight(setE1, w, tRir))));
 
         if (isEligible && repsOverCap >= 4) {
           const multiplier = repsOverCap >= 8 ? 2 : 1;
-          const bumpAmount = ex.increment * multiplier;
+          const bumpAmount = sp.increment * multiplier;
           const targetWeight = completedWeight + bumpAmount;
           const changes = [];
 
@@ -2702,10 +3048,12 @@
                 changes.push({
                   idx: i,
                   prevWeight: sets[i].weight,
-                  prevAutoBump: sets[i].autoBump || 0
+                  prevAutoBump: sets[i].autoBump || 0,
+                  prevReps: sets[i].reps
                 });
                 sets[i].weight = finalW;
                 sets[i].autoBump = finalW - completedWeight;
+                if (!sets[i].repsSet && setE1 > 0) sets[i].reps = fitReps(finalW);
               }
             }
           }
@@ -2725,6 +3073,40 @@
               }
             );
             bumpToastShown = true;
+          }
+        }
+
+        // 2b) Way under the range (2+ reps below the bottom): lighten the rest of this lift's sets
+        //     to a weight that fits, with Undo. Smaller misses just lower the rep targets to match.
+        const dropEligible = !myo && !bumpToastShown && sp.increment > 0 && ex.unit !== 'yds' && !sp.isBodyweight && !isDeloadActive() && !isRepsOnly(gearNow(ex));
+        if (dropEligible && loggedReps > 0 && loggedReps < sp.minReps - 1 && completedWeight > 0 && setE1 > 0) {
+          const swapNow = state.swaps[exId] || null;
+          const fitW = setE1 / (1 + (sp.minReps + tRir) / 30);
+          const newW = lowerWeight(completedWeight, sp, !!sp.isBarbell, fitW / completedWeight, ownedWeights(ex, swapNow));
+          const changes = [];
+          if (newW < completedWeight) {
+            for (let i = setIdx + 1; i < sets.length; i++) {
+              if (sets[i].done || (Number(sets[i].weight) || 0) < completedWeight) continue;
+              changes.push({ idx: i, prevWeight: sets[i].weight, prevAutoBump: sets[i].autoBump || 0, prevReps: sets[i].reps });
+              sets[i].weight = newW;
+              sets[i].autoBump = 0;
+              if (!sets[i].repsSet) sets[i].reps = fitReps(newW);
+            }
+          }
+          if (changes.length > 0) {
+            lastAutoBumpUndo = { dayId, exId, changes };
+            showToast(
+              `${loggedReps} reps is under the ${sp.repLabel} range. Remaining sets dropped to ${newW} lb.`,
+              { icon: '⬇️', duration: 6500, actions: [{ label: 'Undo', style: 'amber', onClick: undoLastAutoBump }] }
+            );
+            bumpToastShown = true;
+          }
+        }
+        if (!myo && !bumpToastShown && loggedReps > 0) {
+          for (let i = setIdx + 1; i < sets.length; i++) {
+            const st = sets[i];
+            if (st.done || st.repsSet || Number(st.weight) !== completedWeight) continue;
+            if (Number(st.reps) > loggedReps) st.reps = loggedReps;
           }
         }
 
@@ -2778,6 +3160,7 @@
           if (sets[c.idx]) {
             sets[c.idx].weight = c.prevWeight;
             sets[c.idx].autoBump = c.prevAutoBump;
+            if (c.prevReps !== undefined) sets[c.idx].reps = c.prevReps;
           }
         });
         saveState();
@@ -2793,7 +3176,7 @@
       const done = (sets || []).filter(s => s.done);
       const cur = done.length ? Math.max(...done.map(s => Number(s.weight) || 0)) : 0;
       const step = ownedStep(ex, swap, cur);
-      if (!step) return `Level Up Next Session (+${ex.increment} lb)`;
+      if (!step) return `Level Up Next Session (+${specNow(ex).increment} lb)`;
       if (step.next === null) return `Top of the range at your heaviest (${cur} lb): add reps or slow the lowering`;
       if (step.big) return `Top of the range. Next weight you own is ${step.next} lb, so add reps first`;
       return `Level Up Next Session (${step.next} lb)`;
@@ -2890,6 +3273,7 @@
           <div>
             <span class="text-[11px] font-bold uppercase tracking-wider text-cyan-400">Busy-Gym 1-for-1 Swaps</span>
             <h3 class="text-lg font-extrabold text-white mt-0.5">${ex.name}</h3>
+            <p class="text-[11px] text-slate-400 mt-1 leading-snug">Each swap keeps its own weight, rep range and progress. A first-time swap starts from a guess based on your ${escapeHtml(ex.name)}; change it on the first set and it learns from there.</p>
           </div>
           <button onclick="closeModal()" class="p-2 rounded-xl bg-slate-800 text-slate-400 hover:text-white">
             <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
@@ -2909,6 +3293,7 @@
                   ${isSelected ? '<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500 text-slate-950">Active</span>' : '<span class="text-xs font-semibold text-cyan-400">Select →</span>'}
                 </div>
                 <p class="text-xs text-slate-400 mt-1 leading-relaxed">${sw.cue}</p>
+                <p class="text-[11px] font-bold text-cyan-300 mt-1" data-swap-preview>${escapeHtml(swapPreview(ex, sw))}</p>
               </button>
             `;
           }).join('')}
@@ -2924,11 +3309,26 @@
 
     function applySavedWeightToOpenSets(ex, swap) {
       const sets = state.dayLogs[state.selectedDay] && state.dayLogs[state.selectedDay][ex.id];
+      if (!sets) return;
       const w = plannedWeight(ex, swap, isMyoRows(sets));
-      if (!sets || w === null || w === undefined) return;
       sets.forEach(st => {
-        if (!st.done) { st.weight = w; st.autoBump = 0; }
+        if (st.done) return;
+        if (w !== null && w !== undefined) st.weight = w;
+        st.autoBump = 0;
+        delete st.repsSet; // a new lift gets its own rep targets
       });
+      setRepTargets(ex, swap, sets);
+    }
+
+    function swapPreview(ex, swap) {
+      const sets = state.dayLogs[state.selectedDay] && state.dayLogs[state.selectedDay][ex.id];
+      const myo = isMyoRows(sets);
+      if (isRepsOnly(gearOf(ex, swap))) return `${gearOf(ex, swap) === 'band' ? 'Band' : 'Bodyweight'}, ${liftSpec(ex, swap).repLabel} reps`;
+      const w = plannedWeight(ex, swap, myo);
+      const reps = myo ? `myo ${MYO_ACT_MIN}–${MYO_ACT_MAX}` : `${liftSpec(ex, swap).repLabel} reps`;
+      const own = swap ? (state.swapWeights[weightKeyFor(ex.id, swap, myo)] !== undefined || (!myo && swap.weightFrom && state.weights[swap.weightFrom] !== undefined)) : true;
+      if (w === null || w === undefined) return reps;
+      return `${swap && swap.addedLoad ? `+${w} lb added` : `${w} lb`}, ${reps}${own ? '' : ' (starting guess)'}`;
     }
 
     function applySwap(exId, swapIdx) {
@@ -2939,7 +3339,7 @@
       applySavedWeightToOpenSets(ctx.ex, swap);
       saveState();
       closeModal();
-      showToast(`Swapped to ${ctx.ex.swaps[swapIdx].name}`, { icon: '🔄' });
+      showToast(`Swapped to ${swap.name}: ${swapPreview(ctx.ex, swap)}`, { icon: '🔄', duration: 3200 });
       render();
     }
 
@@ -2996,6 +3396,7 @@
       const exercisesSummary = [];
       const stallResets = [];
       const stallWarnings = [];
+      const weightFits = [];
       const deloadSession = isDeloadActive();
       const homeSession = !!day.isHome;
       const heldAtGear = [];
@@ -3035,6 +3436,7 @@
 
           // Deload sessions are logged but leave saved weights and stall counts alone
           if (deloadSession) return;
+          recordLastSets(ex, swap, sets, myo);
 
           const didLevelUp = checkLevelUp(ex, sets);
           const step = didLevelUp ? ownedStep(ex, swap, maxWeight) : null;
@@ -3049,9 +3451,10 @@
               heldAtGear.push({ name: liftName, weight: cur, next: step.next, gear: gearOf(ex, swap) });
             }
           } else if (didLevelUp) {
-            const newWeight = (Number(maxWeight) || ex.defaultWeight) + ex.increment;
+            const spec = liftSpec(ex, swap);
+            const newWeight = Math.round(((Number(maxWeight) || (spec.addedLoad ? 0 : spec.defaultWeight)) + spec.increment) * 100) / 100;
             setSavedWeight(ex, swap, newWeight, myo);
-            leveledUp.push({ name: myo ? `${liftName} (Myo)` : liftName, nextWeight: newWeight, inc: ex.increment });
+            leveledUp.push({ name: myo ? `${liftName} (Myo)` : liftName, nextWeight: newWeight, inc: spec.increment });
           } else if (isRepsOnly(gearOf(ex, swap))) {
             // Bands and bodyweight progress by reps; nothing to save
           } else {
@@ -3061,6 +3464,19 @@
             if (maxWeight > prevSaved) {
               carriedForward.push({ name: liftName, nextWeight: maxWeight });
             }
+          }
+
+          // Way outside the rep range: next session's weight moves to one that fits
+          const fit = fitNextWeight(ex, swap, sets, myo, didLevelUp);
+          if (fit) {
+            setSavedWeight(ex, swap, fit.to, myo);
+            delete state.stalls[weightKeyFor(ex.id, swap, myo)];
+            const ci = carriedForward.findIndex(c => c.name === liftName);
+            if (ci >= 0) carriedForward.splice(ci, 1);
+            const li = leveledUp.findIndex(l => l.name === (myo ? `${liftName} (Myo)` : liftName));
+            if (li >= 0) { leveledUp[li].nextWeight = fit.to; leveledUp[li].inc = Math.round((fit.to - fit.from) * 100) / 100; }
+            if (fit.why === 'heavy') weightFits.push({ name: myo ? `${liftName} (Myo)` : liftName, from: fit.from, to: fit.to, avg: fit.avg });
+            return;
           }
 
           // Stall tracking only counts sessions where every planned set was finished
@@ -3096,6 +3512,7 @@
         exercisesSummary
       };
       if (stallResets.length) entry.stallResets = stallResets;
+      if (weightFits.length) entry.weightFits = weightFits.map(f => ({ name: f.name, from: f.from, to: f.to }));
       if (deloadSession) entry.deload = true;
       if (homeSession) entry.home = true;
 
@@ -3182,6 +3599,14 @@
             <div class="text-xs font-bold text-emerald-400 mb-1.5">🚀 Leveled Up for Next Session:</div>
             <ul class="space-y-1">
               ${leveledUp.map(l => `<li class="text-xs text-slate-200 flex justify-between"><span>${escapeHtml(l.name)}</span><span class="font-bold text-emerald-400">${l.nextWeight} lb (+${l.inc})</span></li>`).join('')}
+            </ul>
+          </div>
+        ` : ''}
+        ${weightFits.length > 0 ? `
+          <div class="bg-amber-500/10 border border-amber-500/30 rounded-2xl p-3.5 mb-3">
+            <div class="text-xs font-bold text-amber-300 mb-1.5">⬇️ Too heavy for the rep range, lighter next time:</div>
+            <ul class="space-y-1">
+              ${weightFits.map(f => `<li class="text-xs text-slate-200 flex justify-between"><span>${escapeHtml(f.name)} <span class="text-slate-400">(about ${f.avg} reps)</span></span><span class="font-bold text-amber-300">${f.from} → ${f.to} lb</span></li>`).join('')}
             </ul>
           </div>
         ` : ''}
@@ -3330,6 +3755,7 @@
         swapWeights: state.swapWeights,
         barWeight: state.barWeight,
         stalls: state.stalls,
+        lastSets: state.lastSets,
         myo: state.myo,
         meso: state.meso,
         home: state.home
@@ -3528,6 +3954,7 @@
           const w = plannedWeight(ex, null, isMyoRows(sets));
           const rir = defaultRir(ex);
           sets.forEach(st => { st.weight = w; st.autoBump = 0; if (st.kind !== 'mini' && st.kind !== 'act') st.rir = rir; });
+          setRepTargets(ex, null, sets);
         }));
       });
     }
@@ -3570,6 +3997,7 @@
         weightsRestored += restoreWeightMap(parsed.swapWeights, state.swapWeights);
         if (BAR_OPTIONS.includes(Number(parsed.barWeight))) state.barWeight = Number(parsed.barWeight);
         Object.assign(state.stalls, sanitizeStalls(parsed.stalls));
+        Object.assign(state.lastSets, sanitizeLastSets(parsed.lastSets));
         Object.assign(state.myo, sanitizeMyo(parsed.myo));
         if (parsed.meso) state.meso = sanitizeMeso(parsed.meso);
         if (parsed.home) state.home = sanitizeHome(parsed.home);
@@ -3898,7 +4326,9 @@
           const showPlates = isBarbellNow(ex);
           const bandNow = isRepsOnly(gearNow(ex));
           const bwNow = gearNow(ex) === 'bw';
-          const bandTop = bandNow && !myoRows && sets.length > 0 && sets.slice(0, ex.sets).every(s => s.done && Number(s.reps) >= ex.maxReps);
+          const spec = liftSpec(ex, activeSwap || null);
+          const bandTop = bandNow && !myoRows && sets.length > 0 && sets.slice(0, ex.sets).every(s => s.done && Number(s.reps) >= spec.maxReps);
+          const lastText = lastTimeText(ex, activeSwap || null, myoRows);
 
           html += `
             <div class="bg-slate-900 border ${isLeveledUp ? 'border-emerald-500/60 shadow-lg shadow-emerald-500/10' : 'border-slate-800/90'} rounded-2xl p-3.5 transition">
@@ -3927,6 +4357,8 @@
                 </div>
               ` : ''}
 
+              ${lastText ? `<div class="mb-2 text-[10px] text-slate-400" data-last-time>Last time: <b class="text-slate-300">${escapeHtml(lastText)}</b>${myoRows ? '' : '. Targets aim for 1 more rep at the same weight.'}</div>` : ''}
+
               ${isLeveledUp ? `
                 <div class="mb-2.5 px-3 py-1.5 rounded-xl bg-emerald-500/15 border border-emerald-500/40 flex items-center justify-between animate-fade-in">
                   <span class="text-[11px] font-extrabold text-emerald-400">✨ ${levelUpText(ex, sets)}</span>
@@ -3936,7 +4368,7 @@
 
               ${bandNow ? `
                 <div class="mb-2.5 px-3 py-1.5 rounded-xl ${bandTop ? 'bg-emerald-500/15 border border-emerald-500/40 text-emerald-300' : 'bg-slate-950/70 border border-slate-800 text-slate-400'} text-[10px] leading-snug">
-                  ${bwNow ? (bandTop ? '✨ Top of the range. Next time swap to a harder version: feet elevated, a slow 3s lowering, or a band across your back.' : `<b class="text-sky-300">Bodyweight:</b> add reps until every set hits ${ex.maxReps}, then swap to a harder version.`) : (bandTop ? '✨ Top of the range. Next time use a stronger band, or stand farther from the anchor.' : `<b class="text-sky-300">Band:</b> add reps until every set hits ${ex.maxReps}, then use a stronger band.`)}
+                  ${bwNow ? (bandTop ? '✨ Top of the range. Next time swap to a harder version: feet elevated, a slow 3s lowering, or a band across your back.' : `<b class="text-sky-300">Bodyweight:</b> add reps until every set hits ${spec.maxReps}, then swap to a harder version.`) : (bandTop ? '✨ Top of the range. Next time use a stronger band, or stand farther from the anchor.' : `<b class="text-sky-300">Band:</b> add reps until every set hits ${spec.maxReps}, then use a stronger band.`)}
                 </div>
               ` : ''}
 
@@ -3983,7 +4415,7 @@
                       }">
                         <div class="text-center text-xs font-extrabold ${s.done ? 'text-emerald-400' : hasBump ? 'text-cyan-300' : 'text-slate-400'}">${myoRows ? (s.kind === 'act' ? 'A' + (myoClusterCount(sets) > 1 ? Math.floor(idx / (1 + MYO_MINIS)) + 1 : '') : 'M' + (idx % (1 + MYO_MINIS))) : idx + 1}</div>
                         <div class="min-w-0">
-                          <div class="text-[11px] font-semibold ${s.skipped ? 'text-slate-600 line-through' : 'text-slate-300'} truncate">${myoRows ? (s.kind === 'act' ? `${myoClusterCount(sets) > 1 ? `Myo set ${Math.floor(idx / (1 + MYO_MINIS)) + 1}: ` : ''}Activation ${MYO_ACT_MIN}–${MYO_ACT_MAX}` : `Mini ${idx % (1 + MYO_MINIS)} · ${MYO_MINI_MIN}–${MYO_MINI_MAX}`) : ex.repLabel + (idx >= ex.sets ? ' (extra)' : '')}</div>
+                          <div class="text-[11px] font-semibold ${s.skipped ? 'text-slate-600 line-through' : 'text-slate-300'} truncate">${myoRows ? (s.kind === 'act' ? `${myoClusterCount(sets) > 1 ? `Myo set ${Math.floor(idx / (1 + MYO_MINIS)) + 1}: ` : ''}Activation ${MYO_ACT_MIN}–${MYO_ACT_MAX}` : `Mini ${idx % (1 + MYO_MINIS)} · ${MYO_MINI_MIN}–${MYO_MINI_MAX}`) : spec.repLabel + (idx >= ex.sets ? ' (extra)' : '')}</div>
                           ${hasBump ? `<div class="inline-block mt-0.5 text-[9px] font-extrabold px-1.5 py-0.2 rounded bg-cyan-400 text-slate-950">Auto +${s.autoBump} lb</div>` : ''}
                           ${showPlates ? `<div class="text-[9px] font-semibold text-amber-300/90 leading-tight mt-0.5">${platesPerSide(s.weight, state.barWeight)}</div>` : ''}
                         </div>
@@ -4192,6 +4624,7 @@
                 ${Array.isArray(item.stallResets) && item.stallResets.length ? `
                   <div class="text-[11px] text-amber-300 space-y-0.5">
                     ${item.stallResets.map(r => `<div>🔁 ${escapeHtml(r.name)}: reset ${toNum(r.from)} → ${toNum(r.to)} lb after ${STALL_LIMIT} stalls</div>`).join('')}
+                    ${Array.isArray(item.weightFits) ? item.weightFits.map(r => `<div>⬇️ ${escapeHtml(r.name)}: ${toNum(r.from)} → ${toNum(r.to)} lb, too heavy for the rep range</div>`).join('') : ''}
                   </div>
                 ` : ''}
                 ${Array.isArray(item.exercisesSummary) && item.exercisesSummary.length ? `
@@ -4254,7 +4687,8 @@
           </div>
           <div class="text-xs text-slate-300 space-y-2 leading-relaxed">
             <p><b class="text-white">Superset Flow (Default):</b> Move right from A1 to A2 (no timer interruption). Checking off the last lift in a superset (or a straight set of squats or deadlifts) starts the rest timer. A superset with a myo-rep lift runs as straight sets instead: every set of the first lift, then the next, with a rest after each set, so the 20s mini-set rests aren't broken up. Turning myo off for those lifts brings the superset back. Timers keep running correctly with the screen off, and the screen stays on during a session where your phone allows it.</p>
-            <p><b class="text-white">Manual Jump Carryover:</b> If you bump Set 1's weight manually, all remaining uncompleted sets automatically jump up to match so your next set never drops back down.</p>
+            <p><b class="text-white">Manual Jump Carryover:</b> If you change a set's weight, the open sets after it move with it (up, or down when they were at the old weight), and their rep targets change to fit the new weight.</p>
+            <p><b class="text-white">Under the Range:</b> Logging 2 or more reps below the bottom of the range (like 5 in an 8–12) drops the rest of that lift's sets to a weight that fits, with <b>Undo</b>. A smaller miss just lowers the next sets' rep targets to what you got.</p>
             <p><b class="text-white">Scaled Over-Performance Bump:</b> Pushing <b>+4 to +7 reps</b> past the cap bumps remaining sets by <b>1x increment</b>; pushing <b>+8+ reps</b> past the cap bumps them by <b>2x increment</b> from your actual lifted weight (with one-tap <b>Undo</b>).</p>
           </div>
         </section>
@@ -4272,6 +4706,7 @@
             <p><b class="text-rose-300">7. Myo-Reps:</b> Lateral raises, curls, triceps, calves and face pulls use one activation set of 12–20 reps with 0–1 left, then up to 4 mini-sets of 3–5 reps after 3–5 breaths (the timer gives 20 s). A mini-set under 3 reps ends it. Weight goes up once you get 20 + 15 mini reps. Not used on squats or deadlifts. Tap <b>Myo-reps</b> on a lift to switch back to straight sets.</p>
             <p><b class="text-violet-300">8. Training Blocks:</b> 5 weeks, then a deload week. Effort rises each week, from about 3 reps in reserve to about 0 (squats and deadlifts stay at 1 or more). Each growing muscle gets about 1 more hard set a week, up to 14. Days stay at about 45 min, and only weeks 4 and 5 run longer, up to about 50 and 55 min (never an hour). Added sets go to side delts, arms and calves first, mostly as extra myo sets, then chest, back and legs, and the rest are left out when time runs short. If a week leaves you beat up, the check-in holds sets flat. A myo set counts as about 2 hard sets. Research backs more weekly sets growing more muscle up to a point and training close to failure. The exact week-by-week numbers are coaching practice, not tested rules.</p>
             <p><b class="text-sky-300">9. Home Sessions:</b> 2 optional sessions of about 15 to 25 min on off days (Mon and Thu to start, changeable in Setup). Home A adds push-ups for chest, Home B adds one-arm kettlebell rows for back, plus side delts, biceps, triceps, calves and rear delts, mostly as myo sets. Their sets count toward the week, and in a block the extra sets go home first, so gym days stay at about 45 min every week. Push-ups move up by reps: once every set reaches about 25, swap to feet elevated, a slow 3s lowering, or a band across your back. Home sessions don't count as one of the 3 gym sessions, so skipping one costs nothing. Weights only move between the dumbbells and kettlebells you list. When the next one is more than 50% heavier (like 15 to 30 lb), the lift stays put and you add reps (sets up to about 30 reps still build muscle when taken close to failure), slow the lowering, add a band, or swap to a kettlebell. Bands move up by reps, then to a stronger band.</p>
+            <p><b class="text-cyan-300">10. Swaps &amp; Rep Targets:</b> A swap brings its own weight, rep range and weight step (a barbell press starts near 2x your dumbbell weight, pull-ups and nordics go by reps). Each swap keeps its own progress. Rep targets come from last time: 1 more rep at the same weight, or what your last sets predict at a new weight. If a session lands well under the range, the next one starts lighter; well over on a level-up, it can jump up to 3 steps.</p>
           </div>
         </section>
       `;
