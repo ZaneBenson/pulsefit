@@ -1587,6 +1587,22 @@
       });
     }
 
+    // A superset that holds a myo lift runs as straight sets: every set of one lift, then the next.
+    // Alternating would break up the 20 s mini-set rests, so myo lifts are never alternated.
+    // Turning myo off for every lift in the block brings the superset back.
+    const STRAIGHT_REST_MIN = 60; // rest between sets of the same lift once it isn't alternated
+
+    function isSplitSuperset(block, dayId) {
+      if (!block || block.exercises.length < 2) return false;
+      if (block.exercises.some(ex => isMyoOn(ex))) return true;
+      const log = dayId && state.dayLogs && state.dayLogs[dayId];
+      return !!log && block.exercises.some(ex => isMyoRows(log[ex.id]));
+    }
+
+    function straightRestSec(block, ex) {
+      return Math.max(STRAIGHT_REST_MIN, block.blockRestSec || 0, ex.restSec || 0);
+    }
+
     function toggleMyo(exId) {
       const ctx = findExerciseContext(exId, state.selectedDay);
       if (!ctx || !ctx.ex.myoEligible) return;
@@ -1724,8 +1740,16 @@
       return isMyoOn(ex) ? 1 : ex.sets;
     }
 
+    // Seconds of work for one set (a myo set counts its mini-sets and their 20 s rests)
+    function setWorkSec(ex) {
+      // One leg at a time doubles the work; alternating legs covers the mini-set rest
+      if (ex.perSide) return isMyoOn(ex) ? 2 * (60 + MYO_MINIS * 15) : 120;
+      return isMyoOn(ex) ? (60 + MYO_MINIS * 15 + MYO_MINIS * MYO_REST_SEC) : 60;
+    }
+
     // Minutes for one day: about 60 s per set (including setup), 30 s to switch lifts in a
     // superset, the block's rest between rounds, 4 min to start, 4 min of barbell warm-ups.
+    // A superset split into straight sets (it holds a myo lift) rests between sets of each lift instead.
     function estimateDayMinutes(dayId, extras) {
       const day = WORKOUT_PLAN[dayId];
       if (!day) return 0;
@@ -1734,17 +1758,26 @@
         const counts = b.exercises.map(ex => baseCount(ex) + ((extras && extras[ex.id]) || 0));
         const rounds = Math.max(...counts);
         if (b.exercises.some(ex => ex.isBarbell)) sec += 4 * 60;
-        for (let r = 0; r < rounds; r++) {
-          let inRound = 0;
+        if (isSplitSuperset(b)) {
+          // Rest between sets of the same lift, 30 s to move on to the next lift
           b.exercises.forEach((ex, i) => {
-            if (r >= counts[i]) return;
-            if (inRound > 0) sec += 30;
-            // One leg at a time doubles the work; alternating legs covers the mini-set rest
-            if (ex.perSide) sec += isMyoOn(ex) ? 2 * (60 + MYO_MINIS * 15) : 120;
-            else sec += isMyoOn(ex) ? (60 + MYO_MINIS * 15 + MYO_MINIS * MYO_REST_SEC) : 60;
-            inRound++;
+            if (i > 0) sec += 30;
+            for (let r = 0; r < counts[i]; r++) {
+              if (r > 0) sec += straightRestSec(b, ex);
+              sec += setWorkSec(ex);
+            }
           });
-          if (r < rounds - 1) sec += b.blockRestSec || 60;
+        } else {
+          for (let r = 0; r < rounds; r++) {
+            let inRound = 0;
+            b.exercises.forEach((ex, i) => {
+              if (r >= counts[i]) return;
+              if (inRound > 0) sec += 30;
+              sec += setWorkSec(ex);
+              inRound++;
+            });
+            if (r < rounds - 1) sec += b.blockRestSec || 60;
+          }
         }
         if (bi < day.blocks.length - 1) sec += 60;
       });
@@ -2696,8 +2729,14 @@
         }
 
         // 3) Smart Superset Rest Timer Logic
-        const shouldStartRest = (state.restMode === 'every_set') || isLastInBlock || block.exercises.length === 1;
-        const restDuration = block.blockRestSec || ex.restSec;
+        // A superset with a myo lift runs as straight sets, so every set (or finished myo set) rests.
+        // Its last set moves straight on to the next lift, which works other muscles.
+        const split = isSplitSuperset(block, dayId);
+        const liftFinished = sets.every(s => s.done || s.skipped);
+        const shouldStartRest = split
+          ? (!liftFinished || isLastInBlock || state.restMode === 'every_set')
+          : ((state.restMode === 'every_set') || isLastInBlock || block.exercises.length === 1);
+        const restDuration = split ? straightRestSec(block, ex) : (block.blockRestSec || ex.restSec);
 
         if (shouldStartRest) {
           startRestTimer(restDuration, `After ${ex.code}: ${displayName}`);
@@ -3826,14 +3865,24 @@
           code: 'bg-slate-800 text-slate-300 border-slate-700'
         };
 
+        // A superset holding a myo lift runs as straight sets
+        const splitBlock = isSplitSuperset(block, state.selectedDay);
+        const blockLabel = splitBlock ? block.label.replace(/^SUPERSET/, 'STRAIGHT SETS') : block.label;
+        const blockBadge = splitBlock
+          ? `${Math.max(...block.exercises.map(ex => straightRestSec(block, ex)))}s rest between sets`
+          : block.badge;
+        const blockHint = splitBlock
+          ? `Finish every ${block.exercises.map(ex => ex.code).join(' set, then every ')} set, so myo mini-sets run without a break.`
+          : block.flowHint;
+
         html += `
-          <div class="pl-2.5 border-l-2 ${theme.border} space-y-2.5 pt-1">
+          <div class="pl-2.5 border-l-2 ${theme.border} space-y-2.5 pt-1" data-block="${block.id}">
             <div class="px-1">
               <div class="flex items-center justify-between gap-2">
-                <span class="text-xs font-extrabold uppercase tracking-wider text-white">${block.label}</span>
-                <span class="text-[10px] font-bold px-2.5 py-0.5 rounded-full border ${theme.badge}">${block.badge}</span>
+                <span class="text-xs font-extrabold uppercase tracking-wider text-white" data-block-label>${blockLabel}</span>
+                <span class="text-[10px] font-bold px-2.5 py-0.5 rounded-full border ${theme.badge}">${blockBadge}</span>
               </div>
-              <p class="text-[11px] text-slate-400 mt-0.5">${block.flowHint}</p>
+              <p class="text-[11px] text-slate-400 mt-0.5" data-block-hint>${blockHint}</p>
             </div>
         `;
 
@@ -4204,7 +4253,7 @@
             <h2 class="text-base font-extrabold text-cyan-400">Superset Flow & Weight Auto-Adjust</h2>
           </div>
           <div class="text-xs text-slate-300 space-y-2 leading-relaxed">
-            <p><b class="text-white">Superset Flow (Default):</b> Move right from A1 to A2 (no timer interruption). Checking off the last lift in a superset (or a straight set of squats or deadlifts) starts the rest timer. Timers keep running correctly with the screen off, and the screen stays on during a session where your phone allows it.</p>
+            <p><b class="text-white">Superset Flow (Default):</b> Move right from A1 to A2 (no timer interruption). Checking off the last lift in a superset (or a straight set of squats or deadlifts) starts the rest timer. A superset with a myo-rep lift runs as straight sets instead: every set of the first lift, then the next, with a rest after each set, so the 20s mini-set rests aren't broken up. Turning myo off for those lifts brings the superset back. Timers keep running correctly with the screen off, and the screen stays on during a session where your phone allows it.</p>
             <p><b class="text-white">Manual Jump Carryover:</b> If you bump Set 1's weight manually, all remaining uncompleted sets automatically jump up to match so your next set never drops back down.</p>
             <p><b class="text-white">Scaled Over-Performance Bump:</b> Pushing <b>+4 to +7 reps</b> past the cap bumps remaining sets by <b>1x increment</b>; pushing <b>+8+ reps</b> past the cap bumps them by <b>2x increment</b> from your actual lifted weight (with one-tap <b>Undo</b>).</p>
           </div>
